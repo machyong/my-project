@@ -1,0 +1,170 @@
+# USD prim 이름 한번에 확인하는 명령어
+python -c "
+from pxr import Usd
+stage = Usd.Stage.Open('/home/roboseasy/Desktop/hd/test.usd')
+for p in stage.Traverse():
+    print(p.GetPath())
+"
+
+cd /home/roboseasy/leisaac
+conda activate leisaac
+python scripts/environments/teleoperation/teleop_se3_agent.py \
+    --task=LeIsaac-HD-v0 \
+    --teleop_device=so101leader \
+    --port=/dev/ttyACM0 \
+    --num_envs=1 \
+    --device=cuda \
+    --enable_cameras \
+    --record \
+    --dataset_file=./datasets/camera_test.hdf5 \
+    --resume
+
+    --recalibrate \
+    
+ 
+python scripts/convert/isaaclab2lerobotv3.py \
+    --task_name=LeIsaac-HD-v0  \
+    --repo_id=nanyong/hd \ 
+    --hdf5_root=./datasets \
+    --hdf5_files=pick_3.hdf5
+    
+    
+    
+python scripts/convert/isaaclab2lerobotv3.py \
+    --task_name=LeIsaac-HD-v0 \
+    --repo_id=nanyong/hd \
+    --hdf5_root=./datasets \
+    --hdf5_files=pick_3.hdf5 \
+    --max_episodes=2 \
+    --image_height=240 \
+    --image_width=320 \
+    --push_to_hub
+    
+    
+    
+cd /home/roboseasy/leisaac
+conda activate leisaac
+python scripts/convert/isaaclab2lerobotv3.py \
+    --task_name=LeIsaac-HD-v0 \
+    --repo_id=nanyong/hd_cube_data3 \
+    --hdf5_root=./datasets \
+    --hdf5_files=cube_last.hdf5 \
+    --image_height=480 \
+    --image_width=640 \
+    --push_to_hub
+    
+    
+# Python을 사용한 수동 업로드
+python -c "
+from lerobot.datasets.lerobot_dataset import LeRobotDataset
+dataset = LeRobotDataset('local_dataset/hd', root='./my_datasets')
+dataset.push_to_hub('${HF_USER}/hd3', private=False)
+print('Upload completed!')
+"
+
+
+ 	export HF_USER="nanyong" 
+export TASK_NAME="hd_test1" 
+export TASK_DESCRIPTION="pick up a cube"
+
+
+export HF_USER="nanyong"
+export TASK_NAME="hd_cube"
+export TASK_DESCRIPTION="pick up a cube and in the hole"
+
+
+lerobot-train \
+  --dataset.repo_id=${HF_USER}/${TASK_NAME} \
+  --policy.repo_id=${HF_USER}/${TASK_NAME}_grootn1.5 \
+  --policy.type=groot \
+  --policy.pretrained_path= \
+  --policy.tune_diffusion_model=false \
+  --policy.device=cuda \
+  --job_name=grootn15_hd_cube \
+  --output_dir=outputs/train/hd_cube/grootn1.5/${TASK_NAME} \
+  --steps=100_000 \
+  --save_checkpoint=true \
+  --save_freq=10_000 \
+  --batch_size=4 \
+  --num_workers=4 \
+  --wandb.enable=true
+  
+  
+  
+python scripts/evaluation/policy_inference.py \
+    --task=LeIsaac-HD-v0 \
+    --eval_rounds=10 \
+    --policy_type=gr00tn1.5 \
+    --policy_host=localhost \
+    --policy_port=5555 \
+    --policy_timeout_ms=5000 \
+    --policy_action_horizon=16 \
+    --policy_language_instruction="pick up a cube" \
+    --device=cuda \
+    --enable_cameras
+
+python scripts/inference_service.py --server \
+    --model-path /home/yong/models/hd_cube_grootn1.5 \
+    --embodiment-tag new_embodiment
+    --data-config so100_dualcam
+    --port 5555
+    
+python scripts/inference_service.py \
+  --model-path /home/yong/models/hd_cube_grootn1.5 \
+  --embodiment-tag new_embodiment \
+  --data-config so100_dualcam \
+  --port 5555 \
+  --server
+  
+  cd ~/Isaac-GR00T
+ python -W ignore scripts/gr00t_finetune.py \
+   --dataset-path /home/yong/demo_data/hd_cube_data2 \
+   --num-gpus 1 \
+   --output-dir ~/models/hd_cube_data2 \
+   --max-steps 100_000 \
+   --save-steps 20000 \
+   --data-config so100_dualcam \
+   --video-backend torchvision_av \
+   --batch-size 4 \
+   --gradient-accumulation-steps 4 \
+   --lora-rank 16 \
+   --dataloader-num-workers 4
+
+  
+  
+# 모델 허깅페이스 푸쉬
+python3 -c 'from transformers import AutoModelForCausalLM, AutoTokenizer
+model = AutoModelForCausalLM.from_pretrained("~/models/hd_cube_data")
+tokenizer = AutoTokenizer.from_pretrained("~/models/hd_cube_data")
+model.push_to_hub("nanyong/hd_cube_data")
+tokenizer.push_to_hub("nanyong/hd_cube_data")'
+
+
+
+서버 추론
+# 서버실행
+python scripts/inference_service.py \
+  --model-path /home/yong/models/hd_cube_merged \
+  --embodiment-tag new_embodiment \
+  --data-config so100_dualcam \
+  --port 5555 \
+  --server
+  
+  
+컴퓨터 추론
+python scripts/teleop_and_inference.py --device=cuda --enable_cameras --episode_length_s=70
+
+cd ~/leisaac
+conda activate leisaac
+python scripts/evaluation/policy_inference.py \
+    --task=LeIsaac-HD-v0 \
+    --eval_rounds=100 \
+    --policy_type=gr00tn1.5 \
+    --policy_host=192.168.0.7 \
+    --policy_port=5555 \
+    --policy_timeout_ms=5000 \
+    --policy_action_horizon=16 \
+    --policy_language_instruction="Insert the cubes in the hole" \
+    --device=cuda \
+    --enable_cameras
+ 
