@@ -7,7 +7,7 @@
 
 ## 데모 영상
 
-> YouTube 링크 추가 예정
+> [![데모 영상](https://img.youtube.com/vi/FRMOiB7u0nc/0.jpg)](https://youtu.be/FRMOiB7u0nc)
 
 ---
 
